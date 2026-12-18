@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StageFright VR - Simulatore</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body { background:#020617; color:#f8fafc; font-family:system-ui,-apple-system,sans-serif; display:flex; justify-content:center; align-items:center; min-height:100vh; margin:0; padding:16px; }
+  .phone { width:375px; height:812px; background:#0f172a; border:10px solid #334155; border-radius:36px; display:flex; flex-direction:column; overflow:hidden; position:relative; }
+  .header { padding:16px 20px 10px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #1e293b; }
+  .title { font-size:20px; font-weight:800; color:#c4b5fd; }
+  .badge { font-size:11px; padding:4px 10px; border-radius:999px; background:#1e293b; color:#93c5fd; font-weight:700; }
+  .badge.live { background:#064e3b; color:#6ee7b7; }
+  .content { flex:1; overflow-y:auto; padding:14px 18px 84px; }
+  .panel { display:none; }
+  .panel.show { display:block; }
+  h2 { font-size:15px; margin:0 0 10px; color:#e2e8f0; }
+  .row { display:flex; gap:8px; margin-bottom:18px; }
+  .choice { flex:1; padding:10px 6px; border-radius:12px; border:2px solid #334155; background:#1e293b; color:#f8fafc; font-size:13px; font-weight:700; cursor:pointer; }
+  .choice.on { background:#7c3aed; border-color:#ddd6fe; color:#fff; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:18px; }
+  .card { padding:14px 10px; border-radius:14px; border:2px solid #334155; background:#1e293b; color:#f8fafc; text-align:center; cursor:pointer; }
+  .card.on { background:rgba(124,58,237,0.28); border-color:#a78bfa; }
+  .card-icon { font-size:24px; }
+  .card-name { font-size:13px; font-weight:700; margin-top:4px; }
+  .card-cap { font-size:11px; color:#94a3b8; margin-top:2px; }
+  .box { background:#1e293b; border-radius:14px; padding:14px; margin-bottom:14px; }
+  .box-top { display:flex; justify-content:space-between; font-size:13px; font-weight:600; margin-bottom:8px; }
+  .val { color:#c4b5fd; font-weight:800; }
+  input[type=range] { width:100%; accent-color:#8b5cf6; cursor:pointer; }
+  .btn-main { width:100%; padding:15px; border:none; border-radius:14px; background:linear-gradient(135deg,#7c3aed,#ec4899); color:#fff; font-size:15px; font-weight:800; cursor:pointer; }
+
+  .live-card { background:#1e293b; border:2px solid #4c1d95; border-radius:18px; padding:12px; text-align:center; }
+  .live-card.session-active { border-color:#10b981; box-shadow:0 0 20px rgba(16,185,129,0.22); }
+  .top-live-row { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
+  .timer { font-size:26px; font-weight:900; margin:0; font-variant-numeric:tabular-nums; }
+
+  /* Box Video Cam Utente */
+  .cam-box {
+    position:relative;
+    width:100%;
+    height:260px;
+    background:#050814;
+    border:1px solid #334155;
+    border-radius:14px;
+    overflow:hidden;
+    margin-bottom:10px;
+  }
+  .cam-box.active { border-color:#10b981; }
+  #userSimVideo { width:100%; height:100%; object-fit:cover; display:block; }
+  .cam-tag {
+    position:absolute;
+    top:8px;
+    left:8px;
+    z-index:2;
+    font-size:10px;
+    font-weight:800;
+    letter-spacing:0.4px;
+    padding:3px 8px;
+    border-radius:999px;
+    background:rgba(15,23,42,0.82);
+    color:#e2e8f0;
+    border:1px solid rgba(148,163,184,0.35);
+  }
+  .cam-box.active .cam-tag {
+    background:rgba(220,38,38,0.9);
+    color:#fff;
+    border-color:rgba(254,202,202,0.55);
+  }
+  .cam-status-msg {
+    position:absolute;
+    bottom:8px;
+    left:8px;
+    right:8px;
+    z-index:2;
+    font-size:11px;
+    font-weight:600;
+    color:#f8fafc;
+    background:rgba(2,6,23,0.75);
+    padding:4px 8px;
+    border-radius:8px;
+    text-align:center;
+  }
+
+  .meter-wrap { height:12px; background:#0f172a; border-radius:999px; overflow:hidden; margin:6px 0 8px; }
+  .meter-fill { height:100%; width:65%; background:#10b981; transition:width .25s; }
+  .feedback { font-size:12px; font-weight:700; color:#34d399; min-height:18px; margin-bottom:10px; }
+
+  .session-btn {
+    width:100%;
+    padding:14px 12px;
+    border:none;
+    border-radius:14px;
+    background:linear-gradient(135deg,#059669,#10b981);
+    color:#fff;
+    font-size:15px;
+    font-weight:800;
+    letter-spacing:0.4px;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+  }
+  .session-btn.running {
+    background:linear-gradient(135deg,#dc2626,#ef4444);
+    animation:stopPulse 1.3s infinite;
+  }
+  @keyframes stopPulse {
+    0%, 100% { box-shadow:0 0 0 0 rgba(239,68,68,0.5); }
+    50% { box-shadow:0 0 0 8px rgba(239,68,68,0); }
+  }
+
+  .result-box {
+    background:#0b1120;
+    border:1px solid #334155;
+    border-radius:14px;
+    padding:12px 14px;
+    margin-top:12px;
+    display:none;
+  }
+  .result-box.show { display:block; }
+  .result-title { font-size:13px; font-weight:800; color:#c4b5fd; margin-bottom:8px; }
+  .result-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:12px; }
+  .res-item { background:#1e293b; padding:8px 10px; border-radius:10px; }
+  .res-lbl { color:#94a3b8; font-size:10px; display:block; }
+  .res-val { font-weight:800; font-size:13px; color:#f8fafc; }
+
+  .score { width:100px; height:100px; border-radius:50%; border:5px solid #10b981; background:rgba(16,185,129,0.12); display:flex; flex-direction:column; align-items:center; justify-content:center; margin:0 auto 14px; }
+  .score-n { font-size:30px; font-weight:900; }
+  .score-t { font-size:10px; color:#94a3b8; }
+  .mcard { background:#1e293b; border-radius:12px; padding:12px 14px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; }
+  .mcard h4 { margin:0 0 2px; font-size:13px; }
+  .mcard p { margin:0; font-size:11px; color:#94a3b8; }
+  .mval { font-size:14px; font-weight:800; color:#c4b5fd; }
+  .nav { position:absolute; bottom:0; left:0; right:0; background:#1e293b; border-top:1px solid #334155; display:flex; padding:10px 0 18px; }
+  .nav-btn { flex:1; background:none; border:none; color:#94a3b8; font-size:11px; font-weight:700; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:3px; }
+  .nav-btn.on { color:#c4b5fd; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="header">
+    <div class="title">StageFright VR</div>
+    <div class="badge" id="statusBadge">PRONTO</div>
+  </div>
+
+  <div class="content">
+    <div id="panel-setup" class="panel show">
+      <h2>1. Scelta Sala Virtuale</h2>
+      <div class="grid2" id="venueGrid">
+        <button type="button" class="card on" data-venue="Comedy Club" data-theme="venue-comedy" data-cap="50 persone • Intimo" data-seats="16">
+          <div class="card-icon">🍸</div>
+          <div class="card-name">Comedy Club</div>
+          <div class="card-cap">50 persone • Intimo</div>
+        </button>
+        <button type="button" class="card" data-venue="Teatro Storico" data-theme="venue-theater" data-cap="400 persone • Acustica" data-seats="24">
+          <div class="card-icon">🏛️</div>
+          <div class="card-name">Teatro Storico</div>
+          <div class="card-cap">400 persone • Acustica</div>
+        </button>
+        <button type="button" class="card" data-venue="Palco Festival" data-theme="venue-festival" data-cap="2.000 persone • Aperto" data-seats="32">
+          <div class="card-icon">🎪</div>
+          <div class="card-name">Palco Festival</div>
+          <div class="card-cap">2.000 persone • Aperto</div>
+        </button>
+        <button type="button" class="card" data-venue="Sala Audizioni" data-theme="venue-audition" data-cap="3 Giudici • Alta tensione" data-seats="8">
+          <div class="card-icon">📋</div>
+          <div class="card-name">Sala Audizioni</div>
+          <div class="card-cap">3 Giudici • Alta tensione</div>
+        </button>
+      </div>
+
+      <h2>2. Impostazioni Pubblico</h2>
+      <div class="box">
+        <div class="box-top"><span>Umore Iniziale Platea</span><span class="val" id="moodText">Neutrali</span></div>
+        <input type="range" id="moodRange" min="1" max="3" value="2">
+      </div>
+      <div class="box">
+        <div class="box-top"><span>Distrazioni</span><span class="val" id="distText">Medio (40%)</span></div>
+        <input type="range" id="distRange" min="0" max="100" value="40">
+      </div>
+
+      <button type="button" class="btn-main" id="startBtn">Inizia l'esibizione ▶</button>
+    </div>
+    <div id="panel-live" class="panel">
+      <div class="live-card" id="liveCard">
+        <div class="top-live-row">
+          <div id="liveLabel" style="font-size:11px;color:#cbd5e1;font-weight:700;text-align:left;">PUBBLICO: COMEDY CLUB • MUSICA</div>
+          <div class="timer" id="timerText">00:00</div>
+        </div>
+
+        <div class="cam-box" id="camBox">
+          <span class="cam-tag" id="camTag">Visuale Utente</span>
+          <video id="userSimVideo" loop playsinline muted preload="auto"></video>
+          <div class="cam-status-msg" id="camStatusMsg">Visuale Utente • Comedy Club • Premi START</div>
+        </div>
+
+        <div style="text-align:left;font-size:11px;color:#94a3b8;">Coinvolgimento Platea</div>
+        <div class="meter-wrap"><div class="meter-fill" id="meterFill"></div></div>
+        <div class="feedback" id="feedbackText">Premi START per avviare il video della visuale utente</div>
+
+        <button type="button" class="session-btn" id="sessionBtn">
+          <span id="sessionIcon">▶</span>
+          <span id="sessionLabel">START</span>
+        </button>
+      </div>
+
+      <div class="result-box" id="resultBox">
+        <div class="result-title">Risultato Simulazione Pubblico</div>
+        <div class="result-grid">
+          <div class="res-item"><span class="res-lbl">Spettat. / Sala</span><span class="res-val" id="resSeats">16 • Comedy Club</span></div>
+          <div class="res-item"><span class="res-lbl">Durata Performance</span><span class="res-val" id="resTime">00:00</span></div>
+          <div class="res-item"><span class="res-lbl">Coinvolgimento Medio</span><span class="res-val" id="resEng">65%</span></div>
+          <div class="res-item"><span class="res-lbl">Esultanze / Reazioni</span><span class="res-val" id="resReactions">0</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="panel-report" class="panel">
+      <div class="score">
+        <div class="score-n" id="scoreNum">84</div>
+        <div class="score-t">PUNTEGGIO</div>
+      </div>
+      <h2 id="repTitle">Analisi Performance</h2>
+      <div class="mcard"><div><h4>Ritmo e Tempi</h4><p id="repRhythmDesc">Pause gestite</p></div><div class="mval" id="repRhythmVal">88%</div></div>
+      <div class="mcard"><div><h4>Risposta Platea</h4><p id="repCheerDesc">Nessun dato registrato</p></div><div class="mval" id="repCheerVal" style="color:#10b981;">76%</div></div>
+      <div class="mcard"><div><h4>Gestione Ansia</h4><p id="repAnxDesc">Durata prova</p></div><div class="mval" id="repAnxVal" style="color:#10b981;">Ottima</div></div>
+      <button type="button" class="btn-main" id="againBtn">Nuova Simulazione</button>
+    </div>
+  </div>
+
+  <div class="nav" id="bottomNav">
+    <button type="button" class="nav-btn on" data-panel="setup">🎛️<span>Setup</span></button>
+    <button type="button" class="nav-btn" data-panel="live">🎭<span>Esibizione</span></button>
+    <button type="button" class="nav-btn" data-panel="report">📊<span>Report</span></button>
+  </div>
+</div>
+
+<script>
+(function() {
+  var venueVideos = {
+    "venue-comedy": "./video/comedy_club.mp4",
+    "venue-theater": "./video/teatro_storico.mp4",
+    "venue-festival": "./video/palco_festival.mp4",
+    "venue-audition": "./video/sala_audizioni.mp4"
+  };
+
+  var venue = "Comedy Club";
+  var theme = "venue-comedy";
+  var seats = 16;
+  var mood = 2;
+  var dist = 40;
+  var running = false;
+  var sec = 0;
+  var eng = 65;
+  var reactions = 0;
+  var timer = null;
+
+  var statusBadge = document.getElementById("statusBadge");
+  var moodRange = document.getElementById("moodRange");
+  var distRange = document.getElementById("distRange");
+  var moodText = document.getElementById("moodText");
+  var distText = document.getElementById("distText");
+  var liveCard = document.getElementById("liveCard");
+  var liveLabel = document.getElementById("liveLabel");
+  var timerText = document.getElementById("timerText");
+  var camBox = document.getElementById("camBox");
+  var userSimVideo = document.getElementById("userSimVideo");
+  var camStatusMsg = document.getElementById("camStatusMsg");
+  var meterFill = document.getElementById("meterFill");
+  var feedbackText = document.getElementById("feedbackText");
+  var sessionBtn = document.getElementById("sessionBtn");
+  var sessionIcon = document.getElementById("sessionIcon");
+  var sessionLabel = document.getElementById("sessionLabel");
+  var resultBox = document.getElementById("resultBox");
+
+  function fmt(s) {
+    var m = String(Math.floor(s / 60)).padStart(2, "0");
+    var r = String(s % 60).padStart(2, "0");
+    return m + ":" + r;
+  }
+
+  function loadUserVideo() {
+    var src = venueVideos[theme] || "";
+    if (userSimVideo.getAttribute("src") !== src) {
+      userSimVideo.setAttribute("src", src);
+      userSimVideo.load();
+    }
+    if (running) {
+      userSimVideo.play().catch(function() {});
+    }
+  }
+
+  function updateUI() {
+    liveLabel.textContent = "PUBBLICO: " + venue.toUpperCase() + " • MUSICA";
+    if (!running) {
+      camStatusMsg.textContent = "Visuale Utente • " + venue + " • Premi START";
+    }
+    document.getElementById("resSeats").textContent = seats + " • " + venue;
+    document.getElementById("resTime").textContent = fmt(sec);
+    document.getElementById("resEng").textContent = eng + "%";
+    document.getElementById("resReactions").textContent = String(reactions);
+  }
+
+  function showPanel(name) {
+    document.querySelectorAll(".panel").forEach(function(p) {
+      p.classList.toggle("show", p.id === "panel-" + name);
+    });
+    document.querySelectorAll(".nav-btn").forEach(function(b) {
+      b.classList.toggle("on", b.dataset.panel === name);
+    });
+    loadUserVideo();
+    updateUI();
+  }
+
+  document.querySelectorAll("#venueGrid .card").forEach(function(card) {
+    card.addEventListener("click", function() {
+      document.querySelectorAll("#venueGrid .card").forEach(function(c) { c.classList.remove("on"); });
+      card.classList.add("on");
+      venue = card.dataset.venue;
+      theme = card.dataset.theme;
+      seats = Number(card.dataset.seats);
+      loadUserVideo();
+      updateUI();
+    });
+  });
+
+  moodRange.addEventListener("input", function() {
+    mood = Number(moodRange.value);
+    moodText.textContent = mood === 1 ? "Freddi" : (mood === 2 ? "Neutrali" : "Calorosi");
+    eng = mood === 1 ? 45 : (mood === 2 ? 65 : 80);
+    meterFill.style.width = eng + "%";
+  });
+
+  distRange.addEventListener("input", function() {
+    dist = Number(distRange.value);
+    var lbl = dist < 30 ? "Basso" : (dist < 70 ? "Medio" : "Alto");
+    distText.textContent = lbl + " (" + dist + "%)";
+  });
+
+  document.getElementById("startBtn").addEventListener("click", function() {
+    showPanel("live");
+  });
+
+  document.querySelectorAll(".nav-btn").forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      showPanel(btn.dataset.panel);
+    });
+  });
+
+  sessionBtn.addEventListener("click", function() {
+    running = !running;
+    if (running) {
+      statusBadge.textContent = "LIVE";
+      statusBadge.classList.add("live");
+      liveCard.classList.add("session-active");
+      camBox.classList.add("active");
+      sessionBtn.classList.add("running");
+      sessionIcon.textContent = "⏹";
+      sessionLabel.textContent = "STOP";
+      camStatusMsg.textContent = "Visuale Utente attiva • " + venue;
+      feedbackText.textContent = "Simulazione in corso davanti a " + venue;
+      resultBox.classList.remove("show");
+      loadUserVideo();
+      userSimVideo.play().catch(function() {});
+      timer = setInterval(function() {
+        sec += 1;
+        timerText.textContent = fmt(sec);
+        var d = Math.floor(Math.random() * 7) - 3;
+        eng = Math.max(25, Math.min(99, eng + d));
+        meterFill.style.width = eng + "%";
+        if (sec % 6 === 0 && eng >= 60) {
+          reactions += 1;
+        }
+        updateUI();
+      }, 1000);
+    } else {
+      clearInterval(timer);
+      statusBadge.textContent = "PRONTO";
+      statusBadge.classList.remove("live");
+      liveCard.classList.remove("session-active");
+      camBox.classList.remove("active");
+      sessionBtn.classList.remove("running");
+      sessionIcon.textContent = "▶";
+      sessionLabel.textContent = "START";
+      userSimVideo.pause();
+      camStatusMsg.textContent = "Visuale Utente • " + venue + " • Premi START";
+      feedbackText.textContent = "Sessione terminata. Controlla il riepilogo qui sotto.";
+      resultBox.classList.add("show");
+      document.getElementById("scoreNum").textContent = String(Math.min(99, Math.round(eng * 0.9 + 18)));
+      document.getElementById("repCheerDesc").textContent = reactions + " reazioni registrate in " + venue;
+      document.getElementById("repAnxDesc").textContent = "Durata prova: " + fmt(sec);
+      updateUI();
+    }
+  });
+
+  document.getElementById("againBtn").addEventListener("click", function() {
+    if (running) {
+      sessionBtn.click();
+    }
+    sec = 0;
+    reactions = 0;
+    timerText.textContent = "00:00";
+    resultBox.classList.remove("show");
+    showPanel("setup");
+  });
+
+  loadUserVideo();
+  updateUI();
+})();
+</script>
+</body>
+</html>
